@@ -41,6 +41,8 @@ import {
   veggies,
   meats,
   STOCK_THRESHOLD,
+  isValidImageUrl,
+  sanitizeText,
   type PizzaOrder,
   type User,
   type Inventory,
@@ -393,14 +395,24 @@ function PizzaImageManagement({
     setPreviewImage(url);
   };
 
+  const [imageError, setImageError] = useState("");
+
   const handleSubmit = () => {
-    if (newPizzaName && newPizzaImageUrl) {
-      onAddImage(newPizzaName, newPizzaImageUrl);
-      setNewPizzaName("");
-      setNewPizzaImageUrl("");
-      setPreviewImage(null);
-      setIsDialogOpen(false);
+    setImageError("");
+    const cleanName = sanitizeText(newPizzaName);
+    if (!cleanName) {
+      setImageError("Please enter a valid pizza name");
+      return;
     }
+    if (!newPizzaImageUrl.startsWith("data:image/") && !isValidImageUrl(newPizzaImageUrl)) {
+      setImageError("Please enter a valid image URL (http/https)");
+      return;
+    }
+    onAddImage(cleanName, newPizzaImageUrl);
+    setNewPizzaName("");
+    setNewPizzaImageUrl("");
+    setPreviewImage(null);
+    setIsDialogOpen(false);
   };
 
   return (
@@ -484,6 +496,9 @@ function PizzaImageManagement({
                     />
                   </div>
                 </div>
+              )}
+              {imageError && (
+                <p className="text-sm text-destructive">{imageError}</p>
               )}
             </div>
             <DialogFooter>
