@@ -23,11 +23,20 @@ export interface PizzaImage {
   image: string;
 }
 
+function safeParse<T>(json: string | null, fallback: T): T {
+  if (!json) return fallback;
+  try {
+    return JSON.parse(json) as T;
+  } catch {
+    console.error("Failed to parse stored data, resetting to default");
+    return fallback;
+  }
+}
+
 // Pizza image helpers
 export function getPizzaImages(): PizzaImage[] {
   if (typeof window === "undefined") return defaultPizzaImages;
-  const images = localStorage.getItem("pizza_images");
-  return images ? JSON.parse(images) : defaultPizzaImages;
+  return safeParse(localStorage.getItem("pizza_images"), defaultPizzaImages);
 }
 
 export function savePizzaImages(images: PizzaImage[]) {
@@ -148,8 +157,7 @@ export function calculatePizzaPrice(
 // Local storage helpers
 export function getOrders(): PizzaOrder[] {
   if (typeof window === "undefined") return [];
-  const orders = localStorage.getItem("pizza_orders");
-  return orders ? JSON.parse(orders) : [];
+  return safeParse(localStorage.getItem("pizza_orders"), [] as PizzaOrder[]);
 }
 
 export function saveOrders(orders: PizzaOrder[]) {
@@ -159,8 +167,7 @@ export function saveOrders(orders: PizzaOrder[]) {
 
 export function getInventory(): Inventory {
   if (typeof window === "undefined") return defaultInventory;
-  const inventory = localStorage.getItem("pizza_inventory");
-  return inventory ? JSON.parse(inventory) : defaultInventory;
+  return safeParse(localStorage.getItem("pizza_inventory"), defaultInventory);
 }
 
 export function saveInventory(inventory: Inventory) {
@@ -170,16 +177,15 @@ export function saveInventory(inventory: Inventory) {
 
 export function getUsers(): User[] {
   if (typeof window === "undefined") return [];
-  const users = localStorage.getItem("pizza_users");
-  if (!users) {
-    // Create default admin user
+  const raw = localStorage.getItem("pizza_users");
+  if (!raw) {
     const defaultUsers: User[] = [
       { id: "admin-1", name: "Admin", email: "admin@pizza.com", password: "admin123", role: "admin" }
     ];
     saveUsers(defaultUsers);
     return defaultUsers;
   }
-  return JSON.parse(users);
+  return safeParse(raw, [] as User[]);
 }
 
 export function saveUsers(users: User[]) {
@@ -189,8 +195,7 @@ export function saveUsers(users: User[]) {
 
 export function getCurrentUser(): User | null {
   if (typeof window === "undefined") return null;
-  const user = localStorage.getItem("pizza_current_user");
-  return user ? JSON.parse(user) : null;
+  return safeParse(localStorage.getItem("pizza_current_user"), null as User | null);
 }
 
 export function setCurrentUser(user: User | null) {
@@ -214,16 +219,19 @@ export function updateInventoryAfterOrder(
   const lowStockItems: string[] = [];
   
   // Check stock availability first
-  if (inventory.pizzaBases[base] < 1) return { success: false, lowStockItems: [`Base: ${base}`] };
-  if (inventory.sauces[sauce] < 1) return { success: false, lowStockItems: [`Sauce: ${sauce}`] };
-  if (inventory.cheeses[cheese] < 1) return { success: false, lowStockItems: [`Cheese: ${cheese}`] };
+  const baseStock = inventory.pizzaBases[base] ?? 0;
+  if (baseStock < 1) return { success: false, lowStockItems: [`Base: ${base}`] };
+  const sauceStock = inventory.sauces[sauce] ?? 0;
+  if (sauceStock < 1) return { success: false, lowStockItems: [`Sauce: ${sauce}`] };
+  const cheeseStock = inventory.cheeses[cheese] ?? 0;
+  if (cheeseStock < 1) return { success: false, lowStockItems: [`Cheese: ${cheese}`] };
   
   for (const v of selectedVeggies) {
-    if (inventory.veggies[v] < 1) return { success: false, lowStockItems: [`Veggie: ${v}`] };
+    if ((inventory.veggies[v] ?? 0) < 1) return { success: false, lowStockItems: [`Veggie: ${v}`] };
   }
   
   for (const m of selectedMeats) {
-    if (inventory.meats[m] < 1) return { success: false, lowStockItems: [`Meat: ${m}`] };
+    if ((inventory.meats[m] ?? 0) < 1) return { success: false, lowStockItems: [`Meat: ${m}`] };
   }
   
   // Deduct from inventory

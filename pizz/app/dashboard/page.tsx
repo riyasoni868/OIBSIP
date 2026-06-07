@@ -19,7 +19,7 @@ import {
   type PizzaOrder,
   type User,
 } from "@/lib/store";
-import { Package, Clock, ChefHat, Truck, Check, Plus, RefreshCw } from "lucide-react";
+import { Package, Clock, ChefHat, Truck, Check, Plus, RefreshCw, AlertCircle } from "lucide-react";
 
 const statusConfig = {
   "Order Received": {
@@ -157,31 +157,44 @@ export default function DashboardPage() {
   const [user, setUser] = useState<User | null>(null);
   const [orders, setOrders] = useState<PizzaOrder[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
-    const currentUser = getCurrentUser();
-    if (!currentUser) {
-      router.push("/login");
-      return;
-    }
-    setUser(currentUser);
+    try {
+      const currentUser = getCurrentUser();
+      if (!currentUser) {
+        router.push("/login");
+        return;
+      }
+      setUser(currentUser);
 
-    // Load user's orders
-    const allOrders = getOrders();
-    const userOrders = allOrders
-      .filter((o) => o.userId === currentUser.id)
-      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-    setOrders(userOrders);
-    setIsLoading(false);
+      // Load user's orders
+      const allOrders = getOrders();
+      const userOrders = allOrders
+        .filter((o) => o.userId === currentUser.id)
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      setOrders(userOrders);
+    } catch (err) {
+      console.error("Failed to load dashboard data:", err);
+      setLoadError("Failed to load your orders. Please try refreshing.");
+    } finally {
+      setIsLoading(false);
+    }
   }, [router]);
 
   const refreshOrders = () => {
     if (!user) return;
-    const allOrders = getOrders();
-    const userOrders = allOrders
-      .filter((o) => o.userId === user.id)
-      .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-    setOrders(userOrders);
+    try {
+      const allOrders = getOrders();
+      const userOrders = allOrders
+        .filter((o) => o.userId === user.id)
+        .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
+      setOrders(userOrders);
+      setLoadError("");
+    } catch (err) {
+      console.error("Failed to refresh orders:", err);
+      setLoadError("Failed to refresh orders. Please try again.");
+    }
   };
 
   // Auto-refresh orders every 10 seconds
@@ -227,6 +240,13 @@ export default function DashboardPage() {
               </Link>
             </div>
           </div>
+
+          {loadError && (
+            <div className="mb-6 p-4 bg-destructive/10 border border-destructive/30 rounded-lg flex items-center gap-3">
+              <AlertCircle className="w-5 h-5 text-destructive flex-shrink-0" />
+              <p className="text-sm text-destructive">{loadError}</p>
+            </div>
+          )}
 
           {orders.length === 0 ? (
             <Card className="text-center py-12">

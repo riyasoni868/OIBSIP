@@ -24,24 +24,29 @@ export default function LoginPage() {
     setError("");
     setLoading(true);
 
-    // Simulate API delay
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    try {
+      // Simulate API delay
+      await new Promise((resolve) => setTimeout(resolve, 500));
 
-    const users = getUsers();
-    const user = users.find((u) => u.email === email && u.password === password);
+      const users = getUsers();
+      const user = users.find((u) => u.email === email && u.password === password);
 
-    if (user) {
-      setCurrentUser(user);
-      if (user.role === "admin") {
-        router.push("/admin");
+      if (user) {
+        setCurrentUser(user);
+        if (user.role === "admin") {
+          router.push("/admin");
+        } else {
+          router.push("/dashboard");
+        }
       } else {
-        router.push("/dashboard");
+        setError("Invalid email or password");
       }
-    } else {
-      setError("Invalid email or password");
+    } catch (err) {
+      console.error("Login failed:", err);
+      setError("Something went wrong. Please try again.");
+    } finally {
+      setLoading(false);
     }
-
-    setLoading(false);
   };
 
   return (

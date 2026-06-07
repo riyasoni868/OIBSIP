@@ -37,32 +37,37 @@ export default function RegisterPage() {
 
     setLoading(true);
 
-    // Simulate API delay
-    await new Promise((resolve) => setTimeout(resolve, 500));
+    try {
+      // Simulate API delay
+      await new Promise((resolve) => setTimeout(resolve, 500));
 
-    const users = getUsers();
-    const existingUser = users.find((u) => u.email === email);
+      const users = getUsers();
+      const existingUser = users.find((u) => u.email === email);
 
-    if (existingUser) {
-      setError("Email already registered");
+      if (existingUser) {
+        setError("Email already registered");
+        return;
+      }
+
+      const newUser: User = {
+        id: `user-${Date.now()}`,
+        name,
+        email,
+        password,
+        role: "user",
+      };
+
+      users.push(newUser);
+      saveUsers(users);
+      setCurrentUser(newUser);
+
+      router.push("/dashboard");
+    } catch (err) {
+      console.error("Registration failed:", err);
+      setError("Something went wrong. Please try again.");
+    } finally {
       setLoading(false);
-      return;
     }
-
-    const newUser: User = {
-      id: `user-${Date.now()}`,
-      name,
-      email,
-      password,
-      role: "user",
-    };
-
-    users.push(newUser);
-    saveUsers(users);
-    setCurrentUser(newUser);
-
-    router.push("/dashboard");
-    setLoading(false);
   };
 
   return (
