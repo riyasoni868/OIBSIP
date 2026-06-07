@@ -1,17 +1,12 @@
-import { Navbar } from "@/components/navbar";
+import { PageLayout } from "@/components/page-layout";
 import { HeroSection } from "@/components/hero-section";
 import { FeaturesSection } from "@/components/features-section";
-import { Footer } from "@/components/footer";
 
 export default function HomePage() {
   return (
-    <div className="min-h-screen bg-background">
-      <Navbar />
-      <main>
-        <HeroSection />
-        <FeaturesSection />
-      </main>
-      <Footer />
-    </div>
+    <PageLayout>
+      <HeroSection />
+      <FeaturesSection />
+    </PageLayout>
   );
 }

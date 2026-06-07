@@ -1,12 +1,14 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { Navbar } from "@/components/navbar";
-import { Footer } from "@/components/footer";
+import { PageLayout } from "@/components/page-layout";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { IngredientOptionCard, IngredientToggleCard } from "@/components/ingredient-option-card";
+import { formatPrice } from "@/lib/format";
+import { resolveIngredientName } from "@/lib/order-helpers";
 import {
   pizzaBases,
   sauces,
@@ -145,28 +147,14 @@ export default function PizzaBuilderPage() {
             <p className="text-muted-foreground">Select the foundation for your perfect pizza</p>
             <div className="grid sm:grid-cols-2 gap-4">
               {pizzaBases.map((base) => (
-                <button
+                <IngredientOptionCard
                   key={base.id}
+                  name={base.name}
+                  description={base.description}
+                  price={base.price}
+                  selected={selectedBase === base.id}
                   onClick={() => setSelectedBase(base.id)}
-                  className={`p-4 rounded-xl border-2 text-left transition-all ${
-                    selectedBase === base.id
-                      ? "border-primary bg-primary/5"
-                      : "border-border hover:border-primary/50"
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-medium">{base.name}</span>
-                    {selectedBase === base.id && (
-                      <Check className="w-5 h-5 text-primary" />
-                    )}
-                  </div>
-                  <p className="text-sm text-muted-foreground mt-1">
-                    {base.description}
-                  </p>
-                  <p className="text-sm font-medium text-primary mt-2">
-                    {base.price === 0 ? "Included" : `+$${base.price.toFixed(2)}`}
-                  </p>
-                </button>
+                />
               ))}
             </div>
           </div>
@@ -179,28 +167,14 @@ export default function PizzaBuilderPage() {
             <p className="text-muted-foreground">Pick the perfect sauce to complement your toppings</p>
             <div className="grid sm:grid-cols-2 gap-4">
               {sauces.map((sauce) => (
-                <button
+                <IngredientOptionCard
                   key={sauce.id}
+                  name={sauce.name}
+                  description={sauce.description}
+                  price={sauce.price}
+                  selected={selectedSauce === sauce.id}
                   onClick={() => setSelectedSauce(sauce.id)}
-                  className={`p-4 rounded-xl border-2 text-left transition-all ${
-                    selectedSauce === sauce.id
-                      ? "border-primary bg-primary/5"
-                      : "border-border hover:border-primary/50"
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-medium">{sauce.name}</span>
-                    {selectedSauce === sauce.id && (
-                      <Check className="w-5 h-5 text-primary" />
-                    )}
-                  </div>
-                  <p className="text-sm text-muted-foreground mt-1">
-                    {sauce.description}
-                  </p>
-                  <p className="text-sm font-medium text-primary mt-2">
-                    {sauce.price === 0 ? "Included" : `+$${sauce.price.toFixed(2)}`}
-                  </p>
-                </button>
+                />
               ))}
             </div>
           </div>
@@ -213,28 +187,14 @@ export default function PizzaBuilderPage() {
             <p className="text-muted-foreground">Select from our premium cheese options</p>
             <div className="grid sm:grid-cols-2 gap-4">
               {cheeses.map((cheese) => (
-                <button
+                <IngredientOptionCard
                   key={cheese.id}
+                  name={cheese.name}
+                  description={cheese.description}
+                  price={cheese.price}
+                  selected={selectedCheese === cheese.id}
                   onClick={() => setSelectedCheese(cheese.id)}
-                  className={`p-4 rounded-xl border-2 text-left transition-all ${
-                    selectedCheese === cheese.id
-                      ? "border-primary bg-primary/5"
-                      : "border-border hover:border-primary/50"
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-medium">{cheese.name}</span>
-                    {selectedCheese === cheese.id && (
-                      <Check className="w-5 h-5 text-primary" />
-                    )}
-                  </div>
-                  <p className="text-sm text-muted-foreground mt-1">
-                    {cheese.description}
-                  </p>
-                  <p className="text-sm font-medium text-primary mt-2">
-                    {cheese.price === 0 ? "Included" : `+$${cheese.price.toFixed(2)}`}
-                  </p>
-                </button>
+                />
               ))}
             </div>
           </div>
@@ -247,25 +207,13 @@ export default function PizzaBuilderPage() {
             <p className="text-muted-foreground">Select multiple veggies to customize your pizza</p>
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {veggies.map((veggie) => (
-                <button
+                <IngredientToggleCard
                   key={veggie.id}
+                  name={veggie.name}
+                  price={veggie.price}
+                  selected={selectedVeggies.includes(veggie.id)}
                   onClick={() => toggleVeggie(veggie.id)}
-                  className={`p-3 rounded-xl border-2 text-left transition-all ${
-                    selectedVeggies.includes(veggie.id)
-                      ? "border-primary bg-primary/5"
-                      : "border-border hover:border-primary/50"
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-medium text-sm">{veggie.name}</span>
-                    {selectedVeggies.includes(veggie.id) && (
-                      <Check className="w-4 h-4 text-primary" />
-                    )}
-                  </div>
-                  <p className="text-xs font-medium text-primary mt-1">
-                    +${veggie.price.toFixed(2)}
-                  </p>
-                </button>
+                />
               ))}
             </div>
           </div>
@@ -278,25 +226,13 @@ export default function PizzaBuilderPage() {
             <p className="text-muted-foreground">Select premium meats for extra flavor</p>
             <div className="grid sm:grid-cols-2 lg:grid-cols-3 gap-3">
               {meats.map((meat) => (
-                <button
+                <IngredientToggleCard
                   key={meat.id}
+                  name={meat.name}
+                  price={meat.price}
+                  selected={selectedMeats.includes(meat.id)}
                   onClick={() => toggleMeat(meat.id)}
-                  className={`p-3 rounded-xl border-2 text-left transition-all ${
-                    selectedMeats.includes(meat.id)
-                      ? "border-primary bg-primary/5"
-                      : "border-border hover:border-primary/50"
-                  }`}
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="font-medium text-sm">{meat.name}</span>
-                    {selectedMeats.includes(meat.id) && (
-                      <Check className="w-4 h-4 text-primary" />
-                    )}
-                  </div>
-                  <p className="text-xs font-medium text-primary mt-1">
-                    +${meat.price.toFixed(2)}
-                  </p>
-                </button>
+                />
               ))}
             </div>
           </div>
@@ -323,7 +259,7 @@ export default function PizzaBuilderPage() {
                     <div className="flex justify-between items-center">
                       <span className="text-muted-foreground">Base</span>
                       <span className="font-medium">
-                        {pizzaBases.find((b) => b.id === selectedBase)?.name}
+                        {resolveIngredientName(pizzaBases, selectedBase)}
                       </span>
                     </div>
                   </div>
@@ -331,7 +267,7 @@ export default function PizzaBuilderPage() {
                     <div className="flex justify-between items-center">
                       <span className="text-muted-foreground">Sauce</span>
                       <span className="font-medium">
-                        {sauces.find((s) => s.id === selectedSauce)?.name}
+                        {resolveIngredientName(sauces, selectedSauce)}
                       </span>
                     </div>
                   </div>
@@ -339,7 +275,7 @@ export default function PizzaBuilderPage() {
                     <div className="flex justify-between items-center">
                       <span className="text-muted-foreground">Cheese</span>
                       <span className="font-medium">
-                        {cheeses.find((c) => c.id === selectedCheese)?.name}
+                        {resolveIngredientName(cheeses, selectedCheese)}
                       </span>
                     </div>
                   </div>
@@ -349,7 +285,7 @@ export default function PizzaBuilderPage() {
                       <div className="flex flex-wrap gap-2">
                         {selectedVeggies.map((v) => (
                           <Badge key={v} variant="secondary">
-                            {veggies.find((veg) => veg.id === v)?.name}
+                            {resolveIngredientName(veggies, v)}
                           </Badge>
                         ))}
                       </div>
@@ -361,7 +297,7 @@ export default function PizzaBuilderPage() {
                       <div className="flex flex-wrap gap-2">
                         {selectedMeats.map((m) => (
                           <Badge key={m} variant="secondary">
-                            {meats.find((mt) => mt.id === m)?.name}
+                            {resolveIngredientName(meats, m)}
                           </Badge>
                         ))}
                       </div>
@@ -387,7 +323,7 @@ export default function PizzaBuilderPage() {
                   ) : (
                     <>
                       <ShoppingCart className="w-5 h-5 mr-2" />
-                      Place Order - ${price.toFixed(2)}
+                      Place Order - {formatPrice(price)}
                     </>
                   )}
                 </Button>
@@ -399,9 +335,8 @@ export default function PizzaBuilderPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background flex flex-col">
-      <Navbar />
-      <main className="flex-1 py-8">
+    <PageLayout>
+      <div className="py-8">
         <div className="max-w-4xl mx-auto px-4">
           {/* Progress Steps */}
           <div className="mb-8">
@@ -485,14 +420,13 @@ export default function PizzaBuilderPage() {
               <div className="flex justify-between items-center">
                 <span className="text-muted-foreground">Current Total</span>
                 <span className="text-2xl font-bold text-primary">
-                  ${price.toFixed(2)}
+                  {formatPrice(price)}
                 </span>
               </div>
             </CardContent>
           </Card>
         </div>
-      </main>
-      <Footer />
-    </div>
+      </div>
+    </PageLayout>
   );
 }

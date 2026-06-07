@@ -3,13 +3,13 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { Navbar } from "@/components/navbar";
-import { Footer } from "@/components/footer";
+import { PageLayout } from "@/components/page-layout";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { pizzaBases, sauces, cheeses, veggies, meats, BASE_PIZZA_PRICE, getPizzaImages, type PizzaImage } from "@/lib/store";
 import { ArrowRight, Star } from "lucide-react";
+import { formatPrice } from "@/lib/format";
 
 const popularPizzas = [
   {
@@ -69,7 +69,7 @@ export default function MenuPage() {
   };
 
   return (
-    <div className="min-h-screen bg-background flex flex-col relative">
+    <PageLayout className="relative">
       {/* Background Pattern */}
       <div 
         className="fixed inset-0 opacity-5 pointer-events-none"
@@ -79,9 +79,7 @@ export default function MenuPage() {
           backgroundPosition: "center",
         }}
       />
-      
-      <Navbar />
-      <main className="flex-1 py-12 relative">
+      <div className="py-12 relative">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           {/* Header */}
           <div className="text-center mb-12">
@@ -124,7 +122,7 @@ export default function MenuPage() {
                     </p>
                     <div className="flex items-center justify-between mt-4">
                       <span className="text-xl font-bold text-primary">
-                        ${pizza.price.toFixed(2)}
+                        {formatPrice(pizza.price)}
                       </span>
                       <Link href="/builder">
                         <Button size="sm">Order Now</Button>
@@ -175,7 +173,7 @@ export default function MenuPage() {
                 <div>
                   <h2 className="text-2xl font-bold mb-2">Build Your Own Pizza</h2>
                   <p className="text-primary-foreground/80">
-                    Customize every ingredient. Starting at ${BASE_PIZZA_PRICE}.
+                    Customize every ingredient. Starting at {formatPrice(BASE_PIZZA_PRICE)}.
                   </p>
                 </div>
                 <Link href="/builder">
@@ -261,8 +259,7 @@ export default function MenuPage() {
             </div>
           </section>
         </div>
-      </main>
-      <Footer />
-    </div>
+      </div>
+    </PageLayout>
   );
 }
