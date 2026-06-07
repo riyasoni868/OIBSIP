@@ -1,10 +1,9 @@
 "use client";
 
 import { useState, useEffect, useRef } from "react";
-import { useRouter } from "next/navigation";
 import Image from "next/image";
-import { Navbar } from "@/components/navbar";
-import { Footer } from "@/components/footer";
+import { PageLayout } from "@/components/page-layout";
+import { LoadingSpinner } from "@/components/loading-spinner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -28,7 +27,6 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import {
-  getCurrentUser,
   getOrders,
   saveOrders,
   getInventory,
@@ -42,18 +40,17 @@ import {
   meats,
   STOCK_THRESHOLD,
   type PizzaOrder,
-  type User,
   type Inventory,
   type PizzaImage,
 } from "@/lib/store";
+import { useAuthGuard } from "@/hooks/use-auth-guard";
+import { ORDER_STATUSES, ORDER_STATUS_CONFIG } from "@/lib/constants";
+import { resolveIngredientName } from "@/lib/order-helpers";
+import { formatPrice } from "@/lib/format";
 import {
   Package,
-  ChefHat,
-  Truck,
-  Check,
   AlertTriangle,
   RefreshCw,
-  TrendingDown,
   DollarSign,
   ShoppingBag,
   ImagePlus,
@@ -61,20 +58,6 @@ import {
   Upload,
   Pizza,
 } from "lucide-react";
-
-const orderStatuses: PizzaOrder["status"][] = [
-  "Order Received",
-  "In the Kitchen",
-  "Out for Delivery",
-  "Delivered",
-];
-
-const statusConfig = {
-  "Order Received": { icon: Package, color: "bg-blue-100 text-blue-700" },
-  "In the Kitchen": { icon: ChefHat, color: "bg-orange-100 text-orange-700" },
-  "Out for Delivery": { icon: Truck, color: "bg-purple-100 text-purple-700" },
-  Delivered: { icon: Check, color: "bg-green-100 text-green-700" },
-};
 
 function StatsCard({
   title,
@@ -133,7 +116,7 @@ function OrderManagement({
         ) : (
           <div className="space-y-4">
             {activeOrders.map((order) => {
-              const config = statusConfig[order.status];
+              const config = ORDER_STATUS_CONFIG[order.status];
               const StatusIcon = config.icon;
 
               return (
@@ -155,7 +138,7 @@ function OrderManagement({
                       </div>
                       <div className="flex items-center gap-3">
                         <span className="text-lg font-semibold text-primary">
-                          ${order.price.toFixed(2)}
+                          {formatPrice(order.price)}
                         </span>
                         <Select
                           value={order.status}
@@ -167,7 +150,7 @@ function OrderManagement({
                             <SelectValue />
                           </SelectTrigger>
                           <SelectContent>
-                            {orderStatuses.map((status) => (
+                            {ORDER_STATUSES.map((status) => (
                               <SelectItem key={status} value={status}>
                                 {status}
                               </SelectItem>
@@ -178,16 +161,16 @@ function OrderManagement({
                     </div>
                     <div className="mt-3 text-sm text-muted-foreground">
                       <span>
-                        {pizzaBases.find((b) => b.id === order.base)?.name} •{" "}
-                        {sauces.find((s) => s.id === order.sauce)?.name} •{" "}
-                        {cheeses.find((c) => c.id === order.cheese)?.name}
+                        {resolveIngredientName(pizzaBases, order.base)} •{" "}
+                        {resolveIngredientName(sauces, order.sauce)} •{" "}
+                        {resolveIngredientName(cheeses, order.cheese)}
                       </span>
                       {order.veggies.length > 0 && (
                         <span>
                           {" "}
                           •{" "}
                           {order.veggies
-                            .map((v) => veggies.find((veg) => veg.id === v)?.name)
+                            .map((v) => resolveIngredientName(veggies, v))
                             .join(", ")}
                         </span>
                       )}
@@ -196,7 +179,7 @@ function OrderManagement({
                           {" "}
                           •{" "}
                           {order.meats
-                            .map((m) => meats.find((mt) => mt.id === m)?.name)
+                            .map((m) => resolveIngredientName(meats, m))
                             .join(", ")}
                         </span>
                       )}
@@ -232,7 +215,7 @@ function OrderManagement({
                     </p>
                   </div>
                   <div className="flex items-center gap-3">
-                    <span className="font-semibold">${order.price.toFixed(2)}</span>
+                    <span className="font-semibold">{formatPrice(order.price)}</span>
                     <Badge className="bg-green-100 text-green-700">Delivered</Badge>
                   </div>
                 </CardContent>
@@ -542,23 +525,17 @@ function PizzaImageManagement({
 }
 
 export default function AdminPage() {
-  const router = useRouter();
-  const [user, setUser] = useState<User | null>(null);
+  const { user, isLoading: authLoading } = useAuthGuard({ requiredRole: "admin" });
   const [orders, setOrders] = useState<PizzaOrder[]>([]);
   const [inventory, setInventory] = useState<Inventory | null>(null);
   const [pizzaImages, setPizzaImages] = useState<PizzaImage[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [dataLoading, setDataLoading] = useState(true);
   const [lowStockItems, setLowStockItems] = useState<
     { category: string; item: string; stock: number }[]
   >([]);
 
   useEffect(() => {
-    const currentUser = getCurrentUser();
-    if (!currentUser || currentUser.role !== "admin") {
-      router.push("/login");
-      return;
-    }
-    setUser(currentUser);
+    if (!user) return;
 
     // Load data
     const allOrders = getOrders().sort(
@@ -575,8 +552,8 @@ export default function AdminPage() {
     // Check low stock
     checkLowStock(currentInventory);
 
-    setIsLoading(false);
-  }, [router]);
+    setDataLoading(false);
+  }, [user]);
 
   const checkLowStock = (inv: Inventory) => {
     const lowItems: { category: string; item: string; stock: number }[] = [];
@@ -660,21 +637,16 @@ export default function AdminPage() {
     setPizzaImages(images);
   };
 
-  if (isLoading) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary" />
-      </div>
-    );
+  if (authLoading || dataLoading) {
+    return <LoadingSpinner />;
   }
 
   const totalRevenue = orders.reduce((sum, o) => sum + o.price, 0);
   const activeOrders = orders.filter((o) => o.status !== "Delivered").length;
 
   return (
-    <div className="min-h-screen bg-background flex flex-col">
-      <Navbar />
-      <main className="flex-1 py-8">
+    <PageLayout>
+      <div className="py-8">
         <div className="max-w-7xl mx-auto px-4">
           {/* Header */}
           <div className="flex items-center justify-between mb-8">
@@ -694,7 +666,7 @@ export default function AdminPage() {
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">
             <StatsCard
               title="Total Revenue"
-              value={`$${totalRevenue.toFixed(2)}`}
+              value={formatPrice(totalRevenue)}
               icon={DollarSign}
             />
             <StatsCard
@@ -750,8 +722,7 @@ export default function AdminPage() {
             </TabsContent>
           </Tabs>
         </div>
-      </main>
-      <Footer />
-    </div>
+      </div>
+    </PageLayout>
   );
 }

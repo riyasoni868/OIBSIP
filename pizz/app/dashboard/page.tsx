@@ -1,56 +1,24 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Navbar } from "@/components/navbar";
-import { Footer } from "@/components/footer";
+import { PageLayout } from "@/components/page-layout";
+import { LoadingSpinner } from "@/components/loading-spinner";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
-import {
-  getCurrentUser,
-  getOrders,
-  pizzaBases,
-  sauces,
-  cheeses,
-  veggies,
-  meats,
-  type PizzaOrder,
-  type User,
-} from "@/lib/store";
-import { Package, Clock, ChefHat, Truck, Check, Plus, RefreshCw } from "lucide-react";
-
-const statusConfig = {
-  "Order Received": {
-    icon: Package,
-    color: "bg-blue-100 text-blue-700",
-    step: 1,
-  },
-  "In the Kitchen": {
-    icon: ChefHat,
-    color: "bg-orange-100 text-orange-700",
-    step: 2,
-  },
-  "Out for Delivery": {
-    icon: Truck,
-    color: "bg-purple-100 text-purple-700",
-    step: 3,
-  },
-  Delivered: {
-    icon: Check,
-    color: "bg-green-100 text-green-700",
-    step: 4,
-  },
-};
+import { useAuthGuard } from "@/hooks/use-auth-guard";
+import { ORDER_STATUS_CONFIG } from "@/lib/constants";
+import { resolveOrderIngredients } from "@/lib/order-helpers";
+import { formatPrice } from "@/lib/format";
+import { getOrders, type PizzaOrder } from "@/lib/store";
+import { Clock, Check, Plus, RefreshCw, Package } from "lucide-react";
 
 function OrderCard({ order }: { order: PizzaOrder }) {
-  const config = statusConfig[order.status];
+  const config = ORDER_STATUS_CONFIG[order.status];
   const StatusIcon = config.icon;
-
-  const baseName = pizzaBases.find((b) => b.id === order.base)?.name || order.base;
-  const sauceName = sauces.find((s) => s.id === order.sauce)?.name || order.sauce;
-  const cheeseName = cheeses.find((c) => c.id === order.cheese)?.name || order.cheese;
+  const { baseName, sauceName, cheeseName, veggieNames, meatNames } =
+    resolveOrderIngredients(order);
 
   return (
     <Card className="overflow-hidden">
@@ -79,7 +47,7 @@ function OrderCard({ order }: { order: PizzaOrder }) {
         {/* Progress Tracker */}
         <div className="mb-4">
           <div className="flex items-center justify-between mb-2">
-            {Object.entries(statusConfig).map(([status, { step }], index) => (
+            {Object.entries(ORDER_STATUS_CONFIG).map(([status, { step }], index) => (
               <div key={status} className="flex items-center">
                 <div
                   className={`w-8 h-8 rounded-full flex items-center justify-center text-xs font-medium ${
@@ -122,29 +90,21 @@ function OrderCard({ order }: { order: PizzaOrder }) {
             <span className="text-muted-foreground">Cheese</span>
             <span>{cheeseName}</span>
           </div>
-          {order.veggies.length > 0 && (
+          {veggieNames.length > 0 && (
             <div className="flex justify-between">
               <span className="text-muted-foreground">Veggies</span>
-              <span>
-                {order.veggies
-                  .map((v) => veggies.find((veg) => veg.id === v)?.name || v)
-                  .join(", ")}
-              </span>
+              <span>{veggieNames.join(", ")}</span>
             </div>
           )}
-          {order.meats.length > 0 && (
+          {meatNames.length > 0 && (
             <div className="flex justify-between">
               <span className="text-muted-foreground">Meats</span>
-              <span>
-                {order.meats
-                  .map((m) => meats.find((mt) => mt.id === m)?.name || m)
-                  .join(", ")}
-              </span>
+              <span>{meatNames.join(", ")}</span>
             </div>
           )}
           <div className="border-t pt-2 mt-2 flex justify-between font-medium">
             <span>Total</span>
-            <span className="text-primary">${order.price.toFixed(2)}</span>
+            <span className="text-primary">{formatPrice(order.price)}</span>
           </div>
         </div>
       </CardContent>
@@ -153,27 +113,17 @@ function OrderCard({ order }: { order: PizzaOrder }) {
 }
 
 export default function DashboardPage() {
-  const router = useRouter();
-  const [user, setUser] = useState<User | null>(null);
+  const { user, isLoading } = useAuthGuard();
   const [orders, setOrders] = useState<PizzaOrder[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
-    const currentUser = getCurrentUser();
-    if (!currentUser) {
-      router.push("/login");
-      return;
-    }
-    setUser(currentUser);
-
-    // Load user's orders
+    if (!user) return;
     const allOrders = getOrders();
     const userOrders = allOrders
-      .filter((o) => o.userId === currentUser.id)
+      .filter((o) => o.userId === user.id)
       .sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
     setOrders(userOrders);
-    setIsLoading(false);
-  }, [router]);
+  }, [user]);
 
   const refreshOrders = () => {
     if (!user) return;
@@ -191,20 +141,15 @@ export default function DashboardPage() {
   }, [user]);
 
   if (isLoading) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary" />
-      </div>
-    );
+    return <LoadingSpinner />;
   }
 
   const activeOrders = orders.filter((o) => o.status !== "Delivered");
   const pastOrders = orders.filter((o) => o.status === "Delivered");
 
   return (
-    <div className="min-h-screen bg-background flex flex-col">
-      <Navbar />
-      <main className="flex-1 py-8">
+    <PageLayout>
+      <div className="py-8">
         <div className="max-w-4xl mx-auto px-4">
           {/* Header */}
           <div className="flex items-center justify-between mb-8">
@@ -280,8 +225,7 @@ export default function DashboardPage() {
             </div>
           )}
         </div>
-      </main>
-      <Footer />
-    </div>
+      </div>
+    </PageLayout>
   );
 }
