@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { getUsers, saveUsers, setCurrentUser, type User } from "@/lib/store";
+import { getUsers, saveUsers, setCurrentUser, hashPassword, sanitizeText, type User } from "@/lib/store";
 import { Pizza, Loader2 } from "lucide-react";
 
 export default function RegisterPage() {
@@ -35,6 +35,12 @@ export default function RegisterPage() {
       return;
     }
 
+    const sanitizedName = sanitizeText(name);
+    if (!sanitizedName || sanitizedName.length < 2) {
+      setError("Please enter a valid name (at least 2 characters)");
+      return;
+    }
+
     setLoading(true);
 
     // Simulate API delay
@@ -49,11 +55,13 @@ export default function RegisterPage() {
       return;
     }
 
+    const hashedPassword = await hashPassword(password);
+
     const newUser: User = {
       id: `user-${Date.now()}`,
-      name,
+      name: sanitizedName,
       email,
-      password,
+      password: hashedPassword,
       role: "user",
     };
 

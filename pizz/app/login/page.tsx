@@ -9,7 +9,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { getUsers, setCurrentUser } from "@/lib/store";
+import { getUsers, setCurrentUser, verifyPassword } from "@/lib/store";
 import { Pizza, Loader2 } from "lucide-react";
 
 export default function LoginPage() {
@@ -28,7 +28,13 @@ export default function LoginPage() {
     await new Promise((resolve) => setTimeout(resolve, 500));
 
     const users = getUsers();
-    const user = users.find((u) => u.email === email && u.password === password);
+    let user = null;
+    for (const u of users) {
+      if (u.email === email && (await verifyPassword(password, u.password))) {
+        user = u;
+        break;
+      }
+    }
 
     if (user) {
       setCurrentUser(user);
@@ -108,19 +114,7 @@ export default function LoginPage() {
               </p>
             </div>
 
-            <div className="mt-6 p-4 bg-secondary rounded-lg">
-              <p className="text-xs text-muted-foreground text-center mb-2">
-                Demo Credentials
-              </p>
-              <div className="text-xs text-center space-y-1">
-                <p>
-                  <span className="font-medium">Admin:</span> admin@pizza.com / admin123
-                </p>
-                <p className="text-muted-foreground">
-                  Or register a new account
-                </p>
-              </div>
-            </div>
+
           </CardContent>
         </Card>
       </main>

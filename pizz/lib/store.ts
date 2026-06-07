@@ -1,3 +1,32 @@
+// Simple hash function for password storage (client-side demo app).
+// In production, use bcrypt/argon2 on the server.
+async function hashPassword(password: string): Promise<string> {
+  const encoder = new TextEncoder();
+  const data = encoder.encode(password);
+  const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  return hashArray.map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+export async function verifyPassword(
+  password: string,
+  hash: string
+): Promise<boolean> {
+  const hashed = await hashPassword(password);
+  return hashed === hash;
+}
+
+export { hashPassword };
+
+function safeParse<T>(json: string | null, fallback: T): T {
+  if (!json) return fallback;
+  try {
+    return JSON.parse(json) as T;
+  } catch {
+    return fallback;
+  }
+}
+
 // Pizza customization options
 export const pizzaBases = [
   { id: "thin", name: "Thin Crust", price: 0, description: "Light and crispy" },
@@ -27,7 +56,7 @@ export interface PizzaImage {
 export function getPizzaImages(): PizzaImage[] {
   if (typeof window === "undefined") return defaultPizzaImages;
   const images = localStorage.getItem("pizza_images");
-  return images ? JSON.parse(images) : defaultPizzaImages;
+  return safeParse<PizzaImage[]>(images, defaultPizzaImages);
 }
 
 export function savePizzaImages(images: PizzaImage[]) {
@@ -86,7 +115,7 @@ export interface User {
   id: string;
   name: string;
   email: string;
-  password: string;
+  password: string; // SHA-256 hash, never plaintext
   role: "user" | "admin";
 }
 
@@ -149,7 +178,7 @@ export function calculatePizzaPrice(
 export function getOrders(): PizzaOrder[] {
   if (typeof window === "undefined") return [];
   const orders = localStorage.getItem("pizza_orders");
-  return orders ? JSON.parse(orders) : [];
+  return safeParse<PizzaOrder[]>(orders, []);
 }
 
 export function saveOrders(orders: PizzaOrder[]) {
@@ -160,7 +189,7 @@ export function saveOrders(orders: PizzaOrder[]) {
 export function getInventory(): Inventory {
   if (typeof window === "undefined") return defaultInventory;
   const inventory = localStorage.getItem("pizza_inventory");
-  return inventory ? JSON.parse(inventory) : defaultInventory;
+  return safeParse<Inventory>(inventory, defaultInventory);
 }
 
 export function saveInventory(inventory: Inventory) {
@@ -168,18 +197,27 @@ export function saveInventory(inventory: Inventory) {
   localStorage.setItem("pizza_inventory", JSON.stringify(inventory));
 }
 
+// Pre-computed SHA-256 hash of "admin123"
+const DEFAULT_ADMIN_PASSWORD_HASH =
+  "240be518fabd2724ddb6f04eeb1da5967448d7e831c08c8fa822809f74c720a9";
+
 export function getUsers(): User[] {
   if (typeof window === "undefined") return [];
   const users = localStorage.getItem("pizza_users");
   if (!users) {
-    // Create default admin user
     const defaultUsers: User[] = [
-      { id: "admin-1", name: "Admin", email: "admin@pizza.com", password: "admin123", role: "admin" }
+      {
+        id: "admin-1",
+        name: "Admin",
+        email: "admin@pizza.com",
+        password: DEFAULT_ADMIN_PASSWORD_HASH,
+        role: "admin",
+      },
     ];
     saveUsers(defaultUsers);
     return defaultUsers;
   }
-  return JSON.parse(users);
+  return safeParse<User[]>(users, []);
 }
 
 export function saveUsers(users: User[]) {
@@ -190,16 +228,37 @@ export function saveUsers(users: User[]) {
 export function getCurrentUser(): User | null {
   if (typeof window === "undefined") return null;
   const user = localStorage.getItem("pizza_current_user");
-  return user ? JSON.parse(user) : null;
+  return safeParse<User | null>(user, null);
 }
 
 export function setCurrentUser(user: User | null) {
   if (typeof window === "undefined") return;
   if (user) {
-    localStorage.setItem("pizza_current_user", JSON.stringify(user));
+    // Never persist the password hash in the session storage
+    const { password: _, ...safeUser } = user;
+    localStorage.setItem(
+      "pizza_current_user",
+      JSON.stringify({ ...safeUser, password: "" })
+    );
   } else {
     localStorage.removeItem("pizza_current_user");
   }
+}
+
+// Validate that a URL is safe to use as an image source
+export function isValidImageUrl(url: string): boolean {
+  if (url.startsWith("data:image/")) return true;
+  try {
+    const parsed = new URL(url);
+    return parsed.protocol === "https:" || parsed.protocol === "http:";
+  } catch {
+    return false;
+  }
+}
+
+// Sanitize user-supplied text (strip HTML tags)
+export function sanitizeText(input: string): string {
+  return input.replace(/<[^>]*>/g, "").trim();
 }
 
 // Update inventory after order
