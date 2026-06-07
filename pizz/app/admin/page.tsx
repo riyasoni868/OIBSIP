@@ -384,6 +384,10 @@ function PizzaImageManagement({
         setNewPizzaImageUrl(base64);
         setPreviewImage(base64);
       };
+      reader.onerror = () => {
+        console.error("Failed to read image file");
+        alert("Failed to read the selected file. Please try another image.");
+      };
       reader.readAsDataURL(file);
     }
   };
@@ -548,34 +552,40 @@ export default function AdminPage() {
   const [inventory, setInventory] = useState<Inventory | null>(null);
   const [pizzaImages, setPizzaImages] = useState<PizzaImage[]>([]);
   const [isLoading, setIsLoading] = useState(true);
+  const [adminError, setAdminError] = useState("");
   const [lowStockItems, setLowStockItems] = useState<
     { category: string; item: string; stock: number }[]
   >([]);
 
   useEffect(() => {
-    const currentUser = getCurrentUser();
-    if (!currentUser || currentUser.role !== "admin") {
-      router.push("/login");
-      return;
+    try {
+      const currentUser = getCurrentUser();
+      if (!currentUser || currentUser.role !== "admin") {
+        router.push("/login");
+        return;
+      }
+      setUser(currentUser);
+
+      // Load data
+      const allOrders = getOrders().sort(
+        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      );
+      setOrders(allOrders);
+
+      const currentInventory = getInventory();
+      setInventory(currentInventory);
+
+      const images = getPizzaImages();
+      setPizzaImages(images);
+
+      // Check low stock
+      checkLowStock(currentInventory);
+    } catch (err) {
+      console.error("Failed to load admin data:", err);
+      setAdminError("Failed to load dashboard data. Please try refreshing.");
+    } finally {
+      setIsLoading(false);
     }
-    setUser(currentUser);
-
-    // Load data
-    const allOrders = getOrders().sort(
-      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-    );
-    setOrders(allOrders);
-
-    const currentInventory = getInventory();
-    setInventory(currentInventory);
-
-    const images = getPizzaImages();
-    setPizzaImages(images);
-
-    // Check low stock
-    checkLowStock(currentInventory);
-
-    setIsLoading(false);
   }, [router]);
 
   const checkLowStock = (inv: Inventory) => {
@@ -602,11 +612,16 @@ export default function AdminPage() {
   };
 
   const handleStatusChange = (orderId: string, status: PizzaOrder["status"]) => {
-    const updatedOrders = orders.map((o) =>
-      o.id === orderId ? { ...o, status } : o
-    );
-    setOrders(updatedOrders);
-    saveOrders(updatedOrders);
+    try {
+      const updatedOrders = orders.map((o) =>
+        o.id === orderId ? { ...o, status } : o
+      );
+      setOrders(updatedOrders);
+      saveOrders(updatedOrders);
+    } catch (err) {
+      console.error("Failed to update order status:", err);
+      setAdminError("Failed to update order status. Please try again.");
+    }
   };
 
   const handleUpdateStock = (
@@ -616,48 +631,69 @@ export default function AdminPage() {
   ) => {
     if (!inventory) return;
 
-    const updatedInventory = {
-      ...inventory,
-      [category]: {
-        ...inventory[category],
-        [itemId]: quantity,
-      },
-    };
+    try {
+      const updatedInventory = {
+        ...inventory,
+        [category]: {
+          ...inventory[category],
+          [itemId]: quantity,
+        },
+      };
 
-    setInventory(updatedInventory);
-    saveInventory(updatedInventory);
-    checkLowStock(updatedInventory);
+      setInventory(updatedInventory);
+      saveInventory(updatedInventory);
+      checkLowStock(updatedInventory);
+    } catch (err) {
+      console.error("Failed to update stock:", err);
+      setAdminError("Failed to update inventory. Please try again.");
+    }
   };
 
   const handleAddPizzaImage = (name: string, imageUrl: string) => {
-    const newImage: PizzaImage = {
-      id: `pizza-${Date.now()}`,
-      name,
-      image: imageUrl,
-    };
-    const updatedImages = [...pizzaImages, newImage];
-    setPizzaImages(updatedImages);
-    savePizzaImages(updatedImages);
+    try {
+      const newImage: PizzaImage = {
+        id: `pizza-${Date.now()}`,
+        name,
+        image: imageUrl,
+      };
+      const updatedImages = [...pizzaImages, newImage];
+      setPizzaImages(updatedImages);
+      savePizzaImages(updatedImages);
+    } catch (err) {
+      console.error("Failed to add pizza image:", err);
+      setAdminError("Failed to add pizza image. Please try again.");
+    }
   };
 
   const handleDeletePizzaImage = (id: string) => {
-    const updatedImages = pizzaImages.filter((p) => p.id !== id);
-    setPizzaImages(updatedImages);
-    savePizzaImages(updatedImages);
+    try {
+      const updatedImages = pizzaImages.filter((p) => p.id !== id);
+      setPizzaImages(updatedImages);
+      savePizzaImages(updatedImages);
+    } catch (err) {
+      console.error("Failed to delete pizza image:", err);
+      setAdminError("Failed to delete pizza image. Please try again.");
+    }
   };
 
   const refreshData = () => {
-    const allOrders = getOrders().sort(
-      (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
-    );
-    setOrders(allOrders);
+    try {
+      const allOrders = getOrders().sort(
+        (a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime()
+      );
+      setOrders(allOrders);
 
-    const currentInventory = getInventory();
-    setInventory(currentInventory);
-    checkLowStock(currentInventory);
+      const currentInventory = getInventory();
+      setInventory(currentInventory);
+      checkLowStock(currentInventory);
 
-    const images = getPizzaImages();
-    setPizzaImages(images);
+      const images = getPizzaImages();
+      setPizzaImages(images);
+      setAdminError("");
+    } catch (err) {
+      console.error("Failed to refresh admin data:", err);
+      setAdminError("Failed to refresh data. Please try again.");
+    }
   };
 
   if (isLoading) {
@@ -689,6 +725,13 @@ export default function AdminPage() {
               Refresh
             </Button>
           </div>
+
+          {adminError && (
+            <div className="mb-6 p-4 bg-destructive/10 border border-destructive/30 rounded-lg flex items-center gap-3">
+              <AlertTriangle className="w-5 h-5 text-destructive flex-shrink-0" />
+              <p className="text-sm text-destructive">{adminError}</p>
+            </div>
+          )}
 
           {/* Stats */}
           <div className="grid sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-8">

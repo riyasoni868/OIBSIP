@@ -91,49 +91,54 @@ export default function PizzaBuilderPage() {
     setIsOrdering(true);
     setOrderError("");
 
-    // Simulate payment processing
-    await new Promise((resolve) => setTimeout(resolve, 1500));
+    try {
+      // Simulate payment processing
+      await new Promise((resolve) => setTimeout(resolve, 1500));
 
-    // Update inventory
-    const result = updateInventoryAfterOrder(
-      selectedBase,
-      selectedSauce,
-      selectedCheese,
-      selectedVeggies,
-      selectedMeats
-    );
+      // Update inventory
+      const result = updateInventoryAfterOrder(
+        selectedBase,
+        selectedSauce,
+        selectedCheese,
+        selectedVeggies,
+        selectedMeats
+      );
 
-    if (!result.success) {
-      setOrderError(`Out of stock: ${result.lowStockItems.join(", ")}`);
+      if (!result.success) {
+        setOrderError(`Out of stock: ${result.lowStockItems.join(", ")}`);
+        return;
+      }
+
+      // Create order
+      const order: PizzaOrder = {
+        id: `order-${Date.now()}`,
+        userId: user.id,
+        base: selectedBase,
+        sauce: selectedSauce,
+        cheese: selectedCheese,
+        veggies: selectedVeggies,
+        meats: selectedMeats,
+        price,
+        status: "Order Received",
+        createdAt: new Date().toISOString(),
+      };
+
+      const orders = getOrders();
+      orders.push(order);
+      saveOrders(orders);
+
+      setOrderSuccess(true);
+
+      // Redirect to dashboard after success
+      setTimeout(() => {
+        router.push("/dashboard");
+      }, 2000);
+    } catch (err) {
+      console.error("Order placement failed:", err);
+      setOrderError("Failed to place order. Please try again.");
+    } finally {
       setIsOrdering(false);
-      return;
     }
-
-    // Create order
-    const order: PizzaOrder = {
-      id: `order-${Date.now()}`,
-      userId: user.id,
-      base: selectedBase,
-      sauce: selectedSauce,
-      cheese: selectedCheese,
-      veggies: selectedVeggies,
-      meats: selectedMeats,
-      price,
-      status: "Order Received",
-      createdAt: new Date().toISOString(),
-    };
-
-    const orders = getOrders();
-    orders.push(order);
-    saveOrders(orders);
-
-    setOrderSuccess(true);
-    setIsOrdering(false);
-
-    // Redirect to dashboard after success
-    setTimeout(() => {
-      router.push("/dashboard");
-    }, 2000);
   };
 
   const renderStepContent = () => {
